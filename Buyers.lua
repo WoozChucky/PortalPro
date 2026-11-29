@@ -42,9 +42,18 @@ local function request(sender, text, src, where, guid, zone)
   if not name or string.lower(name) == string.lower(ns.myName) then return end
   if ns.DB.blocked and ns.DB.blocked[string.lower(name)] then return end
   local lower = clean(text)
-  local intent, city
-  if src == "whisper" then intent, city = whisperIntent(lower) else intent, city = channelIntent(lower) end
+  local intent, city, origin
+  if src == "whisper" then intent, city = whisperIntent(lower) else intent, city, origin = channelIntent(lower) end
   if not intent then return end
+  -- "LF portal OG to UC" while you stand in Thunder Bluff: not yours to serve. Counted for the Stats tab only.
+  if src == "chat" and origin then
+    local here = ns.myZone()
+    if here and here ~= origin.name then
+      if intent ~= "price" then ns.noteFarAsk(name, city and city.key, origin.name) end
+      return
+    end
+    zone = origin.name
+  end
 
   if intent == "price" then
     local b = buyers[string.lower(name)] or { name = name, full = sender }

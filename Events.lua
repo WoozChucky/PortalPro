@@ -209,6 +209,7 @@ local function initDB()
 end
 
 local f = CreateFrame("Frame")
+ns.eventFrame = f
 local function listen(ev) pcall(f.RegisterEvent, f, ev) end
 listen("ADDON_LOADED")
 listen("PLAYER_LOGIN")

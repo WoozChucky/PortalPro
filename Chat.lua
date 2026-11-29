@@ -56,19 +56,30 @@ local function findCity(lower)
     end
   end
   table.sort(hits, function(a, b) return a.s < b.s end)
-  for _, h in ipairs(hits) do if h.dest then return h.c end end
-  local rest = {}
-  for _, h in ipairs(hits) do if not h.from then rest[#rest + 1] = h end end
-  if #rest > 1 then
-    local there = {}
-    for _, h in ipairs(rest) do if not h.here then there[#there + 1] = h end end
-    if #there > 0 then rest = there end
+  local dest, origin
+  local destAt
+  for _, h in ipairs(hits) do if h.dest then dest, destAt = h.c, h.s; break end end
+  if dest then
+    -- "og to uc": a city named before the one they go to is where they are ("to uc or tb" names no such city)
+    for _, h in ipairs(hits) do if h.s < destAt and h.c ~= dest then origin = h.c; break end end
+  else
+    local rest = {}
+    for _, h in ipairs(hits) do if not h.from then rest[#rest + 1] = h end end
+    if #rest > 1 then
+      local there = {}
+      for _, h in ipairs(rest) do if not h.here then there[#there + 1] = h end end
+      if #there > 0 then rest = there end
+    end
+    local a, b = rest[1], rest[2]
+    if a then
+      dest = a.c
+      -- "tb - uc", "tb > uc", "tb -> uc": from the first to the second
+      if b and b.c ~= a.c and string.find(string.sub(lower, a.e + 1, b.s - 1), "^%s*[-=>]+%s*$") then dest, origin = b.c, a.c end
+    end
   end
-  if #rest == 0 then return nil end
-  -- "tb - uc", "tb > uc", "tb -> uc": from the first to the second
-  local a, b = rest[1], rest[2]
-  if b and b.c ~= a.c and string.find(string.sub(lower, a.e + 1, b.s - 1), "^%s*[-=>]+%s*$") then return b.c end
-  return a.c
+  -- said outright: "from tb", "in og"
+  for _, h in ipairs(hits) do if (h.from or h.here) and h.c ~= dest then origin = h.c; break end end
+  return dest, origin
 end
 
 local function has(lower, w) return string.find(lower, wordPattern(w)) ~= nil end
@@ -88,22 +99,22 @@ local function hasPrice(lower)
     or has(lower, "gold") or has(lower, "silver")
 end
 
--- A line in public chat: a buyer? Returns true, city (or nil) when it is.
+-- A line in public chat: a buyer? Returns true, city (or nil), the city they say they are in (or nil) when it is.
 local function channelIntent(lower)
   local port = hasPort(lower)
   local mage = has(lower, "mage") or has(lower, "mages")
-  local city = findCity(lower)
+  local city, origin = findCity(lower)
   if not port and not (mage and city) then return false end
   if has(lower, "wts") then return false end
   local buy = string.find(lower, "?", 1, true) ~= nil
   for _, w in ipairs(BUY_CUES) do if buy then break end; buy = has(lower, w) end
-  if buy then return true, city end
+  if buy then return true, city, origin end
   for _, w in ipairs(SELL_CUES) do
     if string.find(lower, w, 1, true) then return false end
   end
   for _, w in ipairs(SELL_WORDS) do if has(lower, w) then return false end end
   if hasPrice(lower) then return false end
-  return true, city   -- "port to darn", "darn port" - nobody sells like that
+  return true, city, origin   -- "port to darn", "darn port" - nobody sells like that
 end
 
 -- A whisper: "buy" (true, city), "price" (a question about the price), or false.

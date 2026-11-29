@@ -995,5 +995,58 @@ check("keep: asks count again after a reset", len(GK.PortalProDB.asks) == 1)
 GK.StaticPopupDialogs.PORTALPRO_RESET_ASKS.OnAccept()
 check("keep: the Reset button's popup clears", len(GK.PortalProDB.asks) == 0)
 
+
+# --- a buyer who says they're in another city: not yours to serve - counted for the Stats tab, not listed
+lf2 = runtime()
+GF, TF = lf2.globals(), lf2.globals().T
+TF.fire("ADDON_LOADED", "PortalPro"); TF.fire("PLAYER_LOGIN")
+r = ci(clean("LF portal OG to UC")); r = tuple(r) + (None,) * 3
+check("far: OG to UC -> UC, from Orgrimmar", r[1].key == "uc" and r[2] is not None and r[2].key == "org", (r[1], r[2]))
+r = ci(clean("WTB port from TB - UC")); r = tuple(r) + (None,) * 3
+check("far: from TB - UC -> from Thunder Bluff", r[1].key == "uc" and r[2] is not None and r[2].key == "tb")
+r = ci(clean("WTB port to uc")); r = tuple(r) + (None,) * 3
+check("far: no city they're in", r[1].key == "uc" and r[2] is None)
+TF.zone = "Thunder Bluff"
+def asksF(name):
+    L = GF.PortalProDB.asks
+    return [(L[i].d, L[i].o) for i in range(1, len(L) + 1) if L[i].n == name]
+TF.fire("CHAT_MSG_CHANNEL", "LF portal OG to UC", "Far Guy", "", "2. Trade - French 34", "", "", 2, 2, "Trade - French 34")
+check("far: someone in Orgrimmar while you're in TB isn't listed", TF.ns.buyers["far guy"] is None)
+check("far: their ask still counts, from Orgrimmar", asksF("Far Guy") == [("uc", "Orgrimmar")], asksF("Far Guy"))
+TF.time = TF.time + 30
+TF.fire("CHAT_MSG_CHANNEL", "LF portal OG to UC", "Far Guy", "", "2. Trade - French 34", "", "", 2, 2, "Trade - French 34")
+check("far: said again - still one ask", len(asksF("Far Guy")) == 1, asksF("Far Guy"))
+TF.fire("CHAT_MSG_CHANNEL", "WTB port from TB - UC", "Here Guy", "", "2. Trade - French 34", "", "", 2, 2, "Trade - French 34")
+check("far: someone in your city is listed", TF.ns.buyers["here guy"] is not None)
+check("far: ... from your city", asksF("Here Guy") == [("uc", "Thunder Bluff")], asksF("Here Guy"))
+TF.fire("CHAT_MSG_WHISPER", "inv uc from og", "Wsp Far")
+check("far: a whisper is listed wherever they are", TF.ns.buyers["wsp far"] is not None)
+TF.zone = "Orgrimmar"
+TF.fire("CHAT_MSG_CHANNEL", "LF portal OG to UC", "Near Guy", "", "2. Trade - French 34", "", "", 2, 2, "Trade - French 34")
+check("far: in Orgrimmar yourself - listed", TF.ns.buyers["near guy"] is not None)
+
+# --- our /who must not open the Who window or the LFG tool: every frame that shows /who results is muted
+lw2 = runtime()
+GW2, TW2 = lw2.globals(), lw2.globals().T
+TW2.fire("ADDON_LOADED", "PortalPro"); TW2.fire("PLAYER_LOGIN")
+lfg = GW2.CreateFrame("Frame", "LFGBrowseFrame", GW2.UIParent)
+lfg.RegisterEvent(lfg, "WHO_LIST_UPDATE"); lfg.EnableMouse(lfg, True); lfg.Hide(lfg)
+TW2.fire("CHAT_MSG_WHISPER", "inv tb", "Lfg Guy")
+TW2.time = TW2.time + 10
+TW2.ns.whoOnClick()
+check("mute: the /who went out", len(TW2.whoSent) == 1)
+check("mute: the LFG tool doesn't hear it", lfg.events.WHO_LIST_UPDATE is None)
+check("mute: nor the Who window", GW2.FriendsFrame.events.WHO_LIST_UPDATE is None)
+TW2.setWho("Lfg Guy", "Mulgore"); TW2.fire("WHO_LIST_UPDATE")
+L2 = GW2.PortalProDB.asks
+check("mute: ours still does", L2[len(L2)].o == "Mulgore", L2[len(L2)].o)
+check("mute: the LFG tool listens again after", lfg.events.WHO_LIST_UPDATE is True)
+check("mute: the Who window too", GW2.FriendsFrame.events.WHO_LIST_UPDATE is True)
+lfg.Show(lfg)
+TW2.fire("CHAT_MSG_WHISPER", "inv tb", "Lfg Two")
+TW2.time = TW2.time + 10
+TW2.ns.whoOnClick()
+check("mute: no /who while the LFG tool is open", len(TW2.whoSent) == 1, len(TW2.whoSent))
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)

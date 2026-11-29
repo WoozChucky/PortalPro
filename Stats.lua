@@ -97,6 +97,21 @@ local function noteAsk(b, zone, fresh)
   if PP.statsRefresh then PP.statsRefresh() end
 end
 
+-- an ask from someone in another city ("LF portal OG to UC" while you're in TB): never listed, counted once
+-- (they say it again every minute); finished, so it gets no /who
+local function noteFarAsk(name, key, zone)
+  if not ns.DB or not name then return end
+  local A, t = asks(), time()
+  for i = #A, 1, -1 do
+    local e = A[i]
+    if t - (e.t or 0) >= FRESH then break end
+    if e.n == name and e.d == key then return end
+  end
+  A[#A + 1] = { t = t, n = name, d = key, o = zone, f = true }
+  while #A > ASKS_MAX do table.remove(A, 1) end
+  if PP.statsRefresh then PP.statsRefresh() end
+end
+
 -- what's learned later: the city (they named it, or took a portal), the zone (they joined the group)
 local function askUpdate(b)
   if not ns.DB or not b or not b.askT then return end
@@ -168,18 +183,47 @@ local function setToUi(v)
   local f = (FL and FL.SetWhoToUi) or SetWhoToUi
   if f then pcall(f, v) end
 end
-local function whoWindow(on)
+-- every frame that shows /who results - the Who window, the LFG tool's search (1.15), other addons - but ours
+local function whoListeners()
+  local list, seen = {}, {}
+  local function add(fr)
+    if type(fr) == "table" and fr ~= ns.eventFrame and not seen[fr] then seen[fr] = true; list[#list + 1] = fr end
+  end
+  if GetFramesRegisteredForEvent then
+    local ok, r = pcall(function() return { GetFramesRegisteredForEvent("WHO_LIST_UPDATE") } end)
+    if ok then for _, fr in ipairs(r) do add(fr) end end
+  end
   local ff = _G.FriendsFrame
-  if not ff then return end
-  if on then pcall(ff.RegisterEvent, ff, "WHO_LIST_UPDATE") else pcall(ff.UnregisterEvent, ff, "WHO_LIST_UPDATE") end
+  if ff and (not ff.IsEventRegistered or ff:IsEventRegistered("WHO_LIST_UPDATE")) then add(ff) end
+  return list
+end
+-- one of them open on screen: you're looking at a /who list (a window takes the mouse, an event frame doesn't)
+local function whoShown()
+  local ff = _G.FriendsFrame
+  if ff and ff.IsShown and ff:IsShown() then return true end
+  for _, fr in ipairs(whoListeners()) do
+    local ok, v = pcall(function() return fr:IsVisible() and fr:IsMouseEnabled() end)
+    if ok and v then return true end
+  end
+  return false
+end
+local muted = {}
+local function whoWindow(on)
+  if on then
+    for fr in pairs(muted) do pcall(fr.RegisterEvent, fr, "WHO_LIST_UPDATE") end
+    muted = {}
+  else
+    for _, fr in ipairs(whoListeners()) do
+      if pcall(fr.UnregisterEvent, fr, "WHO_LIST_UPDATE") then muted[fr] = true end
+    end
+  end
 end
 local function release()
   if not whoOut then return end
   whoOut = nil
-  -- the Who window open: its results go to it (it asked for that when it opened)
-  local ff = _G.FriendsFrame
-  setToUi(ff and ff.IsShown and ff:IsShown() and true or false)
   whoWindow(true)
+  -- a /who window open: its results go to it (it asked for that when it opened)
+  setToUi(whoShown())
 end
 
 -- a /who sent by anyone else (you, another addon): theirs
@@ -211,8 +255,7 @@ function ns.whoOnClick()
   end
   if PP.lastWho and t - PP.lastWho < WHO_GAP then return end
   if userWhoAt and t - userWhoAt < USER_WHO then return end
-  local ff = _G.FriendsFrame
-  if ff and ff.IsShown and ff:IsShown() then return end
+  if whoShown() then return end
   local send = (FL and FL.SendWho) or _G.SendWho
   local e = send and nextAsk()
   if not e then return end
@@ -264,6 +307,7 @@ ns.zoneFromChannel = zoneFromChannel
 ns.myZone = myZone
 ns.unitZone = unitZone
 ns.noteAsk = noteAsk
+ns.noteFarAsk = noteFarAsk
 ns.askUpdate = askUpdate
 ns.askStats = askStats
 ns.askFresh = FRESH

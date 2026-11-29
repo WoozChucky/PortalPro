@@ -245,3 +245,13 @@ function Frame:IsMouseEnabled()
   if m == nil then local k = rawget(self, "kind"); return k == "Button" or k == "CheckButton" end
   return m
 end
+
+-- every frame that listens to an event (the Who window, the LFG tool, ...)
+function GetFramesRegisteredForEvent(ev)
+  local out = {}
+  for _, f in ipairs(T.frames or {}) do if f.events[ev] then out[#out + 1] = f end end
+  if FriendsFrame and FriendsFrame.events[ev] then out[#out + 1] = FriendsFrame end
+  return unpack(out)
+end
+function Frame:IsEventRegistered(e) return self.events[e] == true end
+function Frame:IsVisible() return self.shown end
