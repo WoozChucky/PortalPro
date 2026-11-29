@@ -146,6 +146,7 @@ local function onRoster()
       if b.state ~= "group" and b.state ~= "paid" and b.state ~= "done" then
         b.state, b.joinedAt, b.queued = "group", t, nil
       end
+      ns.askUpdate(b)   -- in the group: their zone
     else
       b.unit = nil
       if b.state == "group" or b.state == "paid" then
@@ -255,10 +256,10 @@ f:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, 
   elseif ev == "CHAT_MSG_CHANNEL" then
     if ns.DB.listen then
       local where = (not isSecret(a9) and type(a9) == "string" and a9) or (not isSecret(a4) and type(a4) == "string" and a4) or "chat"
-      request(a2, a1, "chat", where, a12)
+      request(a2, a1, "chat", where, a12, ns.zoneFromChannel(a9, a4))
     end
   elseif ev == "CHAT_MSG_SAY" or ev == "CHAT_MSG_YELL" then
-    if ns.DB.listen then request(a2, a1, "say", ev == "CHAT_MSG_SAY" and "say" or "yell", a12) end
+    if ns.DB.listen then request(a2, a1, "say", ev == "CHAT_MSG_SAY" and "say" or "yell", a12, ns.myZone()) end
   elseif ev == "CHAT_MSG_WHISPER" then
     request(a2, a1, "whisper", "whisper", a12)
   elseif ev == "CHAT_MSG_PARTY" or ev == "CHAT_MSG_PARTY_LEADER" then

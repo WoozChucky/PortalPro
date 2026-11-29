@@ -54,6 +54,7 @@ local DEFAULTS = {
   shown = true,
   queues = {},          -- [character] = the waiting orders, saved at logout / reload
   blocked = {},         -- [lower name] = name: never listed, never answered
+  asks = {},            -- every portal ask: { t, n = name, d = city key, o = their zone } (Stats.lua)
   nextOrder = 1,        -- the next queue number
 }
 

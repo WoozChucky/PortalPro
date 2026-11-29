@@ -123,6 +123,7 @@ end
 local function markDone(b)
   if b.state == "done" then return end
   b.state, b.doneAt = "done", now()
+  if ns.askUpdate then ns.askUpdate(b) end   -- the portal they took: their city
   local p, g = priceFor(b.city), b.paid or 0
   ledgerAdd({ k = "served", n = b.name, c = b.city, p = p, g = g })
   if g < p then

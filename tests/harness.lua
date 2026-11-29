@@ -186,3 +186,9 @@ C_Spell = { GetSpellTexture = function(id) return "tex:" .. tostring(id) end }
 T.guids = {}   -- [guid] = class file
 function GetPlayerInfoByGUID(guid) local c = T.guids[guid]; if c then return c, c, "Human", "Human", 2, "x", "" end end
 Minimap = T.stub()
+
+-- where you stand, and map names
+T.zone = "Orgrimmar"
+function GetRealZoneText() return T.zone end
+T.mapNames = { [1454] = "Orgrimmar", [1440] = "Ashenvale", [1458] = "Undercity" }
+C_Map.GetMapInfo = function(id) local n = T.mapNames[id]; if n then return { mapID = id, name = n } end end

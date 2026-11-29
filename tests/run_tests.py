@@ -734,5 +734,57 @@ check("cleanup: totals follow", GD.PortalProDB.totals.income == 10000 and GD.Por
       (GD.PortalProDB.totals.income, GD.PortalProDB.totals.trades))
 check("cleanup: runs once", GD.PortalProDB.ledgerSplit is True)
 
+
+# --- portal stats: every ask, where to and where from
+ls = runtime()
+GS, TS = ls.globals(), ls.globals().T
+TS.fire("ADDON_LOADED", "PortalPro"); TS.fire("PLAYER_LOGIN")
+def asks():
+    L = GS.PortalProDB.asks
+    return [(L[i].n, L[i].d, L[i].o) for i in range(1, len(L) + 1)]
+def ask_of(name):
+    return [a for a in asks() if a[0] == name]
+TS.fire("CHAT_MSG_CHANNEL", "WTB port to org", "Ash Guy", "", "1. General - Ashenvale", "", "", 1, 1, "General - Ashenvale")
+check("stats: a zone channel gives the zone", ask_of("Ash Guy") == [("Ash Guy", "org", "Ashenvale")], asks())
+TS.zone = "Undercity"
+TS.fire("CHAT_MSG_CHANNEL", "WTB port to tb", "Trd Guy", "", "2. Trade - City", "", "", 2, 2, "Trade - City")
+check("stats: Trade -> the city you stand in", ask_of("Trd Guy") == [("Trd Guy", "tb", "Undercity")], asks())
+TS.fire("CHAT_MSG_SAY", "port to org pls", "Say Guy")
+check("stats: /say -> your zone", ask_of("Say Guy") == [("Say Guy", "org", "Undercity")], asks())
+TS.fire("CHAT_MSG_WHISPER", "inv pls", "Wsp Guy")
+check("stats: a whisper has no zone yet", ask_of("Wsp Guy") == [("Wsp Guy", None, None)], asks())
+TS.fire("CHAT_MSG_WHISPER", "inv pls", "Wsp Guy")
+TS.fire("CHAT_MSG_WHISPER", "uc", "Wsp Guy")
+check("stats: one entry per order, the city filled in later", ask_of("Wsp Guy") == [("Wsp Guy", "uc", None)], asks())
+TS.maps = ls.table_from({"party1": 1440}); TS.party[1] = "Wsp Guy"; TS.fire("GROUP_ROSTER_UPDATE")
+check("stats: joining the group gives the zone", ask_of("Wsp Guy") == [("Wsp Guy", "uc", "Ashenvale")], asks())
+TS.fire("CHAT_MSG_CHANNEL", "LF mage port", "Wld Guy", "", "4. World", "", "", 4, 4, "World")
+check("stats: a world channel has no zone", ask_of("Wld Guy") == [("Wld Guy", None, None)], asks())
+TS.maps.party2 = 1458; TS.party[2] = "Wld Guy"; TS.fire("GROUP_ROSTER_UPDATE")
+TS.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 11420)
+TS.party[2] = None; TS.fire("GROUP_ROSTER_UPDATE")
+check("stats: the portal they took is the city", ask_of("Wld Guy") == [("Wld Guy", "tb", "Undercity")], asks())
+TS.fire("CHAT_MSG_WHISPER", "how much do you charge?", "Prc Guy")
+check("stats: a price question isn't an ask", ask_of("Prc Guy") == [], asks())
+TS.fire("CHAT_MSG_CHANNEL", "WTB port to darn", "Drn Guy", "", "1. General - Ashenvale", "", "", 1, 1, "General - Ashenvale")
+check("stats: a city you can't port to counts too", ask_of("Drn Guy") == [("Drn Guy", "darn", "Ashenvale")], asks())
+
+st = TS.ns.askStats(None)
+dest = [(st.dest[i].key, st.dest[i].n) for i in range(1, len(st.dest) + 1)]
+frm = [(st["from"][i].zone, st["from"][i].n) for i in range(1, len(st["from"]) + 1)]
+routes = [(st.routes[i].zone, st.routes[i].key, st.routes[i].n) for i in range(1, len(st.routes) + 1)]
+check("stats: totals", st.total == 6 and st.nodest == 0 and st.unknown == 0, (st.total, st.nodest, st.unknown))
+check("stats: destinations ranked", dest[:2] == [("org", 2), ("tb", 2)] and sorted(dest) == sorted([("org", 2), ("tb", 2), ("uc", 1), ("darn", 1)]), dest)
+check("stats: origins ranked", frm == [("Ashenvale", 3), ("Undercity", 3)], frm)
+check("stats: routes", ("Ashenvale", "org", 1) in routes and ("Undercity", "tb", 2) == routes[0], routes)
+check("stats: a period with nothing", TS.ns.askStats(GS.time() + 10).total == 0)
+
+lcap = runtime(pre="PortalProDB = { asks = {} } for i = 1, 5000 do PortalProDB.asks[i] = { t = 1, n = 'x' .. i } end")
+GK, TK = lcap.globals(), lcap.globals().T
+TK.fire("ADDON_LOADED", "PortalPro"); TK.fire("PLAYER_LOGIN")
+TK.fire("CHAT_MSG_WHISPER", "inv org", "New Guy")
+AK = GK.PortalProDB.asks
+check("stats: the log keeps the newest 5000", len(AK) == 5000 and AK[1].n == "x2" and AK[5000].n == "New Guy", (len(AK), AK[1].n))
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)

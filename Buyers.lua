@@ -34,8 +34,9 @@ end
 
 local function cityLine(c) return c and c.name or "a city" end
 
--- someone asked for a portal (src = "whisper", "chat" or "say"); guid: the chat event's sender GUID, for the class colour
-local function request(sender, text, src, where, guid)
+-- someone asked for a portal (src = "whisper", "chat" or "say"); guid: the chat event's sender GUID, for the class colour;
+-- zone: where they asked from, when the line tells (a zone channel, /say)
+local function request(sender, text, src, where, guid, zone)
   if isSecret(sender) or isSecret(text) or type(sender) ~= "string" or type(text) ~= "string" then return end
   local name = shortName(sender)
   if not name or string.lower(name) == string.lower(ns.myName) then return end
@@ -60,6 +61,7 @@ local function request(sender, text, src, where, guid)
   b.cantPort = cantPort or nil
   local t = now()
   if b.state == "done" and t - (b.doneAt or 0) < 120 then return end
+  local fresh = (b.new and "new") or (b.state == "done" and "again") or nil
   if b.state == "done" then b.state, b.paid, b.tradeTries, b.n = "asked", nil, 0, nil end   -- a new order, at the back
   local cityChanged = city and b.city ~= city.key
   if city then b.city = city.key end
@@ -68,6 +70,7 @@ local function request(sender, text, src, where, guid)
   ns.Kit.noteSaid(b, text, where or src, city and city.spell and city.name or nil,
     city and not city.spell and city.name or nil)
   ns.enqueue(b)
+  ns.noteAsk(b, zone, fresh)
   if not b.class and type(guid) == "string" and not isSecret(guid) and guid ~= "" then
     local ok, _, cls = pcall(GetPlayerInfoByGUID, guid)
     if ok and type(cls) == "string" then b.class = cls end

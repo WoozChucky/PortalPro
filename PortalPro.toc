@@ -11,6 +11,7 @@ Party.lua
 Queue.lua
 Ledger.lua
 Buyers.lua
+Stats.lua
 Trade.lua
 UI\Kit.lua
 UI\Tabs.lua
