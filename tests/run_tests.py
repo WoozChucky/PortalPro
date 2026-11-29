@@ -953,5 +953,26 @@ check("zone: an ask in Trade - French 34 has no zone yet", "Fr Guy" in oz and oz
 check("zone: the saved French 34 origin is cleared", oz.get("Old Fr", "gone") is None, oz)
 check("zone: a real saved origin stays", oz.get("Old Org") == "Orgrimmar", oz)
 
+
+# --- the Stats tab: kept across sessions like the ledger; a Reset that asks first
+lk = runtime(pre="PortalProDB = { asksV = 1, asks = { { t = 1, n = 'Kept One', d = 'tb', o = 'Orgrimmar' }, { t = 2, n = 'Kept Two', d = 'uc', o = 'Durotar' } } }")
+GK, TK = lk.globals(), lk.globals().T
+TK.fire("ADDON_LOADED", "PortalPro"); TK.fire("PLAYER_LOGIN")
+GK.PortalPro.showTab("stats")
+sk = GK.PortalProStats
+sk.period = 3; GK.PortalPro.statsRefresh()
+check("keep: saved asks show after a login", sk.tiles[3].value.text == "2", sk.tiles[3].value.text)
+skr = lk.eval("rawget")(sk, "reset")
+check("keep: a Reset button on the Stats tab", skr is not None and skr.scripts.OnClick is not None)
+GK.SlashCmdList.PORTALPRO("asks reset")
+check("keep: /pp asks reset asks first", len(GK.PortalProDB.asks) == 2)
+GK.SlashCmdList.PORTALPRO("asks reset")
+check("keep: /pp asks reset twice clears", len(GK.PortalProDB.asks) == 0 and sk.tiles[3].value.text == "0", sk.tiles[3].value.text)
+check("keep: the ledger isn't touched", GK.PortalProDB.ledger is not None)
+TK.fire("CHAT_MSG_CHANNEL", "WTB port to org", "New One", "", "1. General - Durotar", "", "", 1, 1, "General - Durotar")
+check("keep: asks count again after a reset", len(GK.PortalProDB.asks) == 1)
+GK.StaticPopupDialogs.PORTALPRO_RESET_ASKS.OnAccept()
+check("keep: the Reset button's popup clears", len(GK.PortalProDB.asks) == 0)
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)

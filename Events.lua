@@ -333,7 +333,7 @@ local HELP = {
   "/pp thanks - party thank-you after a trade on / off.  /pp thanks <text> - your own; {name} {got} {city} {tip} {price} fill in.  /pp thanks reset",
   "/pp listen | invite | whisperinv | whisper | kick | sound - turn one on / off",
   "/pp ledger - the ledger window.  /pp stats - today / 7 days / all time in chat",
-  "/pp asks - the Stats tab: which cities they ask for, and where they ask from",
+  "/pp asks - the Stats tab: which cities they ask for, and where they ask from.  /pp asks reset - delete them (asks twice)",
   "/pp runecost 18s - what a Rune of Portals costs you (read at the vendor by itself)",
   "/pp ledger reset - delete the ledger (asks twice)",
   "/pp test <line> - would this chat line count as a buyer?",
@@ -399,6 +399,16 @@ SlashCmdList.PORTALPRO = function(msg)
   elseif cmd == "minimap" then
     PP.toggleMinimap()
   elseif cmd == "asks" or cmd == "where" then
+    if string.lower(rest) == "reset" then
+      if not (PP.asksResetArmed and now() - PP.asksResetArmed < 10) then
+        PP.asksResetArmed = now()
+        say("|cffff4040This deletes all the Stats tab's asks.|r Type /pp asks reset again within 10 s to do it.")
+        return
+      end
+      PP.asksResetArmed = nil
+      PP.resetAsks()
+      return
+    end
     PP.toggleStats()
   elseif cmd == "messages" or cmd == "msg" then
     PP.toggleMessages()

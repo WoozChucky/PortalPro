@@ -169,6 +169,23 @@ function PP.resetLedger()
   if ns.refresh then ns.refresh() end
 end
 
+function PP.resetAsks()
+  ns.DB.asks = {}
+  say("Stats cleared.")
+  if PP.statsRefresh then PP.statsRefresh() end
+end
+
+StaticPopupDialogs.PORTALPRO_RESET_ASKS = {
+  text = "Delete all PortalPro stats (where they ask to and from)?\nThe ledger stays. This cannot be undone.",
+  button1 = YES or "Yes",
+  button2 = NO or "No",
+  OnAccept = function() PP.resetAsks() end,
+  timeout = 0,
+  whileDead = true,
+  hideOnEscape = true,
+  preferredIndex = 3,
+}
+
 StaticPopupDialogs.PORTALPRO_RESET_LEDGER = {
   text = "Delete the whole PortalPro ledger?\nThis cannot be undone.",
   button1 = YES or "Yes",
@@ -400,9 +417,14 @@ local function buildStats(sf)
   sf.dest, sf.from, sf.routes = {}, {}, {}
   for i = 1, STATS_ROWS do sf.dest[i], sf.from[i] = statRow(sf, true), statRow(sf, false) end
   for i = 1, ROUTE_ROWS do sf.routes[i] = statRow(sf, true) end
+  local reset = button(sf, 60, 18, "Reset")
+  reset:SetPoint("BOTTOMRIGHT", -4, 0)
+  reset:SetScript("OnClick", function() StaticPopup_Show("PORTALPRO_RESET_ASKS") end)
+  tooltip(reset, "Delete all the Stats tab's asks (asks first). The ledger stays.")
+  sf.reset = reset
   sf.footer = sf:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   sf.footer:SetPoint("BOTTOMLEFT", 4, 2)
-  sf.footer:SetPoint("RIGHT", -4, 0)
+  sf.footer:SetPoint("RIGHT", reset, "LEFT", -6, 0)
   sf.footer:SetJustifyH("LEFT")
 
   function sf.onLayout(w, h)
