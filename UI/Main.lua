@@ -28,7 +28,7 @@ local button = Kit.button
 local tooltip = Kit.tooltip
 
 local ICON = "Interface\\Icons\\Spell_Arcane_PortalOrgrimmar"
-local TAB = { buyers = 1, messages = 2, ledger = 3 }
+local TAB = { buyers = 1, messages = 2, ledger = 3, stats = 4 }
 local ROW_H, ROW_STEP, ROWS_TOP = 28, 30, 122
 
 local STATE_TEXT = {
@@ -200,8 +200,8 @@ local function buildPanel()
   ns.panel = panel
   panel.visibleRows = 6
   panel.close:SetScript("OnClick", function() PP.togglePanel(false) end)
-  panel.tabs = Kit.tabs(panel, { "Buyers", "Messages", "Ledger" }, function() ns.refresh() end,
-    { "PortalProBuyers", "PortalProMessages", "PortalProLedger" },
+  panel.tabs = Kit.tabs(panel, { "Buyers", "Messages", "Ledger", "Stats" }, function() ns.refresh() end,
+    { "PortalProBuyers", "PortalProMessages", "PortalProLedger", "PortalProStats" },
     function(i)
       PP.pending = { show = true, tab = i }
       say("The tab switches when combat ends.")
@@ -210,6 +210,7 @@ local function buildPanel()
   buildBuyers(pages[1])
   ns.buildMessages(pages[2])
   ns.buildLedger(pages[3])
+  ns.buildStats(pages[4])
   panel.tabs:Select(1)
 
   Kit.makeResizable(panel, ns.frameSave("main"), 420, 400, 1000, 900, function(w, h)
@@ -327,6 +328,24 @@ end
 
 function PP.toggleLedger() PP.showTab("ledger", true) end
 function PP.toggleMessages() PP.showTab("messages", true) end
+function PP.toggleStats() PP.showTab("stats", true) end
+
+-- every click on a window of ours may carry one /who for the Stats tab (the game sends /who only on a click).
+-- The secure cast buttons are left alone.
+local clickHooked = setmetatable({}, { __mode = "k" })
+local function hookClicks(f)
+  if not f or clickHooked[f] then return end
+  -- explicitly protected = a secure button (a parent of one is protected too, but only implicitly)
+  local prot, explicit = false, false
+  if f.IsProtected then prot, explicit = f:IsProtected() end
+  if explicit or (prot and explicit == nil) then return end
+  clickHooked[f] = true
+  if f.HookScript then pcall(f.HookScript, f, "OnMouseDown", function() ns.whoOnClick() end) end
+  if f.GetChildren then
+    for _, c in ipairs({ f:GetChildren() }) do if type(c) == "table" then hookClicks(c) end end
+  end
+end
+ns.hookClicks = hookClicks
 
 ns.onOff = onOff
 ns.readRuneCost = readRuneCost

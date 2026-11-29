@@ -849,5 +849,43 @@ TW.ns.whoOnClick()
 check("who: an ask over 10 minutes old isn't looked up", len(sent()) == n1, sent())
 check("who: pending count", TW.ns.askStats(None).pending == 0, TW.ns.askStats(None).pending)
 
+
+# --- the Stats tab: where they ask to, where from, the top routes
+lt = runtime()
+GT, TT = lt.globals(), lt.globals().T
+TT.fire("ADDON_LOADED", "PortalPro"); TT.fire("PLAYER_LOGIN")
+pnlT = GT.PortalProPanel
+check("stats tab: a 4th tab", len(pnlT.tabs.pages) == 4 and GT.PortalProStats is not None)
+TT.fire("CHAT_MSG_CHANNEL", "WTB port to org", "Ash One", "", "1. General - Ashenvale", "", "", 1, 1, "General - Ashenvale")
+TT.fire("CHAT_MSG_CHANNEL", "LF port org pls", "Ash Two", "", "1. General - Ashenvale", "", "", 1, 1, "General - Ashenvale")
+TT.fire("CHAT_MSG_CHANNEL", "WTB port to uc", "Trd One", "", "2. Trade - City", "", "", 2, 2, "Trade - City")
+TT.fire("CHAT_MSG_WHISPER", "inv tb", "Wsp One")
+GT.PortalPro.showTab("stats")
+sf = GT.PortalProStats
+check("stats tab: /pp-style showTab opens it", sf.shown and pnlT.shown)
+tv = [sf.tiles[i].value.text for i in (1, 2, 3)]
+check("stats tab: asks per period", tv == ["4", "4", "4"], tv)
+def line(r): return (r.name.text or "") + " | " + (r.right.text or "")
+d1 = line(sf.dest[1])
+check("stats tab: top destination", "Orgrimmar" in d1 and "2" in d1 and "50%" in d1, d1)
+f1, f2, f3 = line(sf["from"][1]), line(sf["from"][2]), line(sf["from"][3])
+check("stats tab: top origin", "Ashenvale" in f1 and "2" in f1, f1)
+check("stats tab: unknown last", "Orgrimmar" in f2 and "unknown" in f3, (f2, f3))
+r1 = line(sf.routes[1])
+check("stats tab: top route", "Ashenvale" in r1 and "Orgrimmar" in r1 and "2" in r1, r1)
+check("stats tab: the footer", "4 asks" in sf.footer.text and "1 waiting for /who" in sf.footer.text, sf.footer.text)
+TT.time = TT.time + 10
+TT.whoSent = lt.table()
+TT.mouseDown(pnlT.tabs.buttons[1])
+check("stats tab: a click on the window sends the /who", TT.whoSent[1] == 'n-"Wsp One"', TT.whoSent[1])
+check("stats tab: the secure cast buttons aren't hooked", lt.eval("rawget")(GT.PortalProCastButton, "hooks") is None
+      and lt.eval("rawget")(GT.PortalProDockCast, "hooks") is None)
+check("stats tab: the dock is", lt.eval("rawget")(GT.PortalProDock, "hooks") is not None)
+TT.time = TT.time + 2 * 86400
+TT.mouseDown(sf.tiles[1])
+tv = [sf.tiles[i].value.text for i in (1, 2, 3)]
+check("stats tab: two days later - none today, 4 this week", tv == ["0", "4", "4"], tv)
+check("stats tab: the Today tile picked shows nothing", "nothing" in line(sf.dest[1]).lower() or line(sf.dest[1]).strip(" |") == "", line(sf.dest[1]))
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)

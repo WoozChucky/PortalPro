@@ -14,9 +14,10 @@ A WoW Forever addon for mages who sell portals. It automates as much of the job 
 - **Cast button** that always holds the portal the group needs.
 - **Kicks** buyers once they went through the portal.
 - **Ledger:** today, 7 days and all time at a glance, a 7-day chart of income and tips, your best cities, who still owes you, and the full history.
+- **Stats:** every portal ask, paid or not - which cities they want, which zones they ask from, and the top routes (zone > city), for today, 7 days or all time. The zone comes from their zone channel (General, LocalDefense), from where you stand (Trade, /say), from the group once they join, or else from a quiet /who: each click in PortalPro's window sends one, 5 s apart, never while your own /who is out. `/pp asks` opens the tab.
 - **Party thank-you** after each trade, so everyone can see what was paid.
 - **Templates:** the ad and the thank-you are editable on the Messages tab.
-- **One window** with Buyers / Messages / Ledger tabs, resizable with the bottom-right grip. Buyers show in their class colour with the portal's icon.
+- **One window** with Buyers / Messages / Ledger / Stats tabs, resizable with the bottom-right grip. Buyers show in their class colour with the portal's icon.
 
 The addon loads only on mages.
 
@@ -25,6 +26,7 @@ The addon loads only on mages.
 The game reserves these actions for the player:
 
 - casting the portal
+- /who (the Stats tab's lookups ride on your clicks in its window)
 - opening and accepting the trade
 - posting in public chat
 

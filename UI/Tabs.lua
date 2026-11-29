@@ -285,5 +285,150 @@ local function buildMessages(mf)
   end)
 end
 
+-- ---------------------------------------------------------------------------------------
+-- the Stats tab: every portal ask - where to, where from, the top routes - for today / 7 days / all time.
+-- Click a tile to pick the period.
+
+local STATS_ROWS, ROUTE_ROWS = 6, 4
+local statsFrame
+
+local function statsSince(i)
+  if i == 1 then return dayStart() elseif i == 2 then return time() - 7 * 86400 end
+  return nil
+end
+
+local function pct(n, total) return total > 0 and math.floor(n * 100 / total + 0.5) or 0 end
+
+local function setRow(r, icon, name, right)
+  r.name:SetText(name or "")
+  r.right:SetText(right or "")
+  if r.icon then
+    r.icon:SetIcon(icon)
+    if icon then r.icon:Show() else r.icon:Hide() end
+  end
+end
+
+function PP.statsRefresh()
+  local sf = statsFrame
+  if not sf or not sf:IsShown() then return end
+  local names = { "Today", "7 days", "All time" }
+  for i = 1, 3 do
+    local s = ns.askStats(statsSince(i))
+    local top = s.dest[1] and CITY[s.dest[1].key]
+    sf.tiles[i]:Set(tostring(s.total), top and ("most: " .. top.name) or "")
+    sf.tiles[i].label:SetText(i == sf.period and ("|cffffffff> " .. names[i] .. "|r") or names[i])
+  end
+  local s = ns.askStats(statsSince(sf.period))
+  sf.destHead:SetText("GOING TO  |cff808080" .. names[sf.period] .. "|r")
+
+  for i = 1, STATS_ROWS do
+    local d = s.dest[i]
+    local c = d and CITY[d.key]
+    if d then
+      setRow(sf.dest[i], ns.cityIcon and ns.cityIcon(c) or nil,
+        (c and c.spell and c.name or ("|cff808080" .. (c and c.name or d.key) .. "|r")),
+        d.n .. "  |cff808080" .. pct(d.n, s.total) .. "%|r")
+    elseif i == #s.dest + 1 and s.nodest > 0 then
+      setRow(sf.dest[i], nil, "|cff808080no city said|r", s.nodest .. "  |cff808080" .. pct(s.nodest, s.total) .. "%|r")
+    else
+      setRow(sf.dest[i], nil, (i == 1 and s.total == 0) and "|cff808080Nothing yet in this period.|r" or "", "")
+    end
+
+    local o = s.from[i]
+    if o then
+      setRow(sf.from[i], nil, o.zone, o.n .. "  |cff808080" .. pct(o.n, s.total) .. "%|r")
+    elseif i == #s.from + 1 and s.unknown > 0 then
+      setRow(sf.from[i], nil, "|cff808080unknown|r", s.unknown .. "  |cff808080" .. pct(s.unknown, s.total) .. "%|r")
+    else
+      setRow(sf.from[i], nil, "", "")
+    end
+  end
+
+  for i = 1, ROUTE_ROWS do
+    local r = s.routes[i]
+    local c = r and CITY[r.key]
+    setRow(sf.routes[i], r and ns.cityIcon and ns.cityIcon(c) or nil,
+      r and (r.zone .. "  |cff808080>|r  " .. (c and c.name or r.key)) or "", r and tostring(r.n) or "")
+  end
+
+  sf.footer:SetText(s.total .. " asks" .. (s.pending > 0 and (" - " .. s.pending .. " waiting for /who (each click in this window looks one up)") or ""))
+end
+
+local function statRow(parent, withIcon)
+  local r = {}
+  if withIcon then r.icon = Kit.icon(parent, 14) end
+  r.name = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.name:SetJustifyH("LEFT")
+  r.name:SetWordWrap(false)
+  r.right = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  r.right:SetJustifyH("RIGHT")
+  return r
+end
+
+-- a row at (x, y) from the page's top left, w wide
+local function placeRow(parent, r, x, y, w)
+  local left = x
+  if r.icon then
+    r.icon:ClearAllPoints()
+    r.icon:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y + 1)
+    left = x + 18
+  end
+  r.right:ClearAllPoints()
+  r.right:SetPoint("TOPRIGHT", parent, "TOPLEFT", x + w, y)
+  r.right:SetWidth(70)
+  r.name:ClearAllPoints()
+  r.name:SetPoint("TOPLEFT", parent, "TOPLEFT", left, y)
+  r.name:SetWidth(math.max(20, w - (left - x) - 74))
+end
+
+local function buildStats(sf)
+  statsFrame = sf
+  sf.period = 2
+  sf.tiles = {}
+  for i, name in ipairs({ "Today", "7 days", "All time" }) do
+    local t = Kit.tile(sf, name)
+    t:EnableMouse(true)
+    t:SetScript("OnMouseDown", function() sf.period = i; PP.statsRefresh() end)
+    tooltip(t, "Show this period in the lists below.")
+    sf.tiles[i] = t
+  end
+  sf.destHead = sf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  sf.fromHead = sf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  sf.fromHead:SetText("ASKING FROM")
+  sf.routeHead = sf:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  sf.routeHead:SetText("TOP ROUTES")
+  sf.dest, sf.from, sf.routes = {}, {}, {}
+  for i = 1, STATS_ROWS do sf.dest[i], sf.from[i] = statRow(sf, true), statRow(sf, false) end
+  for i = 1, ROUTE_ROWS do sf.routes[i] = statRow(sf, true) end
+  sf.footer = sf:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  sf.footer:SetPoint("BOTTOMLEFT", 4, 2)
+  sf.footer:SetPoint("RIGHT", -4, 0)
+  sf.footer:SetJustifyH("LEFT")
+
+  function sf.onLayout(w, h)
+    local tw = math.floor((w - 8 - 2 * 6) / 3)
+    for i, t in ipairs(sf.tiles) do
+      t:SetWidth(tw)
+      t:ClearAllPoints()
+      t:SetPoint("TOPLEFT", 4 + (i - 1) * (tw + 6), 0)
+    end
+    local colW = math.floor((w - 8 - 16) / 2)
+    local top = -62
+    sf.destHead:ClearAllPoints(); sf.destHead:SetPoint("TOPLEFT", 4, top)
+    sf.fromHead:ClearAllPoints(); sf.fromHead:SetPoint("TOPLEFT", 4 + colW + 16, top)
+    for i = 1, STATS_ROWS do
+      placeRow(sf, sf.dest[i], 4, top - 16 - (i - 1) * 16, colW)
+      placeRow(sf, sf.from[i], 4 + colW + 16, top - 16 - (i - 1) * 16, colW)
+    end
+    local rt = top - 16 - STATS_ROWS * 16 - 10
+    sf.routeHead:ClearAllPoints(); sf.routeHead:SetPoint("TOPLEFT", 4, rt)
+    for i = 1, ROUTE_ROWS do placeRow(sf, sf.routes[i], 4, rt - 16 - (i - 1) * 16, w - 8) end
+    PP.statsRefresh()
+  end
+  sf.onLayout(432, 364)
+  sf:SetScript("OnShow", function() PP.statsRefresh() end)
+end
+
 ns.buildLedger = buildLedger
 ns.buildMessages = buildMessages
+ns.buildStats = buildStats

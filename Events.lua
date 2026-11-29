@@ -241,6 +241,8 @@ f:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, 
     scanSpells()
     buildPanel()
     ns.buildDock()
+    ns.hookClicks(ns.panel)
+    ns.hookClicks(_G.PortalProDock)
     ns.buildExtras()
     ns.loadQueue()
     registerAll()
@@ -331,6 +333,7 @@ local HELP = {
   "/pp thanks - party thank-you after a trade on / off.  /pp thanks <text> - your own; {name} {got} {city} {tip} {price} fill in.  /pp thanks reset",
   "/pp listen | invite | whisperinv | whisper | kick | sound - turn one on / off",
   "/pp ledger - the ledger window.  /pp stats - today / 7 days / all time in chat",
+  "/pp asks - the Stats tab: which cities they ask for, and where they ask from",
   "/pp runecost 18s - what a Rune of Portals costs you (read at the vendor by itself)",
   "/pp ledger reset - delete the ledger (asks twice)",
   "/pp test <line> - would this chat line count as a buyer?",
@@ -395,6 +398,8 @@ SlashCmdList.PORTALPRO = function(msg)
     PP.setCompact(not (ns.DB.ui and ns.DB.ui.compact))
   elseif cmd == "minimap" then
     PP.toggleMinimap()
+  elseif cmd == "asks" or cmd == "where" then
+    PP.toggleStats()
   elseif cmd == "messages" or cmd == "msg" then
     PP.toggleMessages()
   elseif SWITCHES[cmd] then

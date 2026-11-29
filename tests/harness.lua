@@ -212,3 +212,27 @@ function T.setWho(...)
   T.who = {}
   for i = 1, select("#", ...), 2 do T.who[#T.who + 1] = { fullName = select(i, ...), area = select(i + 1, ...) } end
 end
+
+-- frame trees and hooked scripts (the Stats /who rides on clicks)
+function Frame:GetChildren()
+  local out = {}
+  for _, f in ipairs(T.frames or {}) do if rawget(f, "parent") == self then out[#out + 1] = f end end
+  return unpack(out)
+end
+function Frame:HookScript(k, fn)
+  local h = rawget(self, "hooks") or {}
+  rawset(self, "hooks", h)
+  h[k] = h[k] or {}
+  table.insert(h[k], fn)
+end
+function Frame:IsProtected()
+  local t = rawget(self, "template")
+  local p = type(t) == "string" and string.find(t, "Secure") ~= nil
+  return p, p
+end
+function T.mouseDown(f)
+  local s = f.scripts.OnMouseDown
+  if s then s(f, "LeftButton") end
+  local h = rawget(f, "hooks")
+  for _, fn in ipairs(h and h.OnMouseDown or {}) do fn(f, "LeftButton") end
+end
