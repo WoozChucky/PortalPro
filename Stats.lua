@@ -14,14 +14,18 @@ local FRESH = 600   -- an ask's zone is looked for this long (after that they ma
 
 local function str(v) return not isSecret(v) and type(v) == "string" and v ~= "" and v or nil end
 
--- the zone a channel line came from: "General - Ashenvale" -> Ashenvale; Trade ("Trade - City") is heard in
--- the city you stand in; a channel without a zone (World, LookingForGroup) says nothing
+-- the zone a channel line came from: only the zone channels say one - "General - Ashenvale", "LocalDefense - ...",
+-- "Trade (Local) - Orgrimmar"; "Trade - City" is heard in the city you stand in. Others carry a name that isn't a
+-- zone ("Trade - French 34", "Trade (Services) - French 34") or none (World, LookingForGroup).
+local ZONE_CHANNELS = { general = true, localdefense = true, ["trade (local)"] = true }
 local function zoneFromChannel(base, full)
   for _, s in ipairs({ str(base) or "", str(full) or "" }) do
-    local z = string.match(s, " %- (.+)$")
+    local chan, z = string.match(string.gsub(s, "^%d+%.%s*", ""), "^(.-) %- (.+)$")
     if z then
-      if z == "City" then return str(GetRealZoneText and GetRealZoneText()) end
-      return z
+      chan = string.lower(chan)
+      if z == "City" and string.find(chan, "^trade") then return str(GetRealZoneText and GetRealZoneText()) end
+      if ZONE_CHANNELS[chan] and not string.find(z, "%d") then return z end
+      return nil
     end
   end
   return nil
@@ -50,8 +54,14 @@ local function unitZone(unit)
 end
 
 local function asks()
-  ns.DB.asks = ns.DB.asks or {}
-  return ns.DB.asks
+  local DB = ns.DB
+  DB.asks = DB.asks or {}
+  if (DB.asksV or 0) < 1 then
+    -- 0.10.0-0.10.2 took "Trade - French 34" for a zone: no zone has a digit in its name
+    for _, e in ipairs(DB.asks) do if type(e.o) == "string" and string.find(e.o, "%d") then e.o = nil end end
+    DB.asksV = 1
+  end
+  return DB.asks
 end
 
 -- b's entry: the one it links to, else (within FRESH) the newest of that name

@@ -933,5 +933,25 @@ caught = [i for i in range(1, len(pages) + 1) if rg(pages[i], "mouse") is True]
 check("drag: no tab page catches the mouse", caught == [], caught)
 check("drag: the window itself still gets the hook", rg(pD, "hooks") is not None)
 
+
+# --- channels named after something that isn't a zone ("Trade - French 34"): no zone from them
+lz = runtime(pre="PortalProDB = { asks = { { t = 1, n = 'Old Fr', d = 'tb', o = 'French 34' }, { t = 1, n = 'Old Org', d = 'uc', o = 'Orgrimmar' } } }")
+GZ, TZ = lz.globals(), lz.globals().T
+TZ.fire("ADDON_LOADED", "PortalPro"); TZ.fire("PLAYER_LOGIN")
+TZ.zone = "Orgrimmar"
+zc = TZ.ns.zoneFromChannel
+check("zone: Trade - French 34 isn't a zone", zc("Trade - French 34", "2. Trade - French 34") is None)
+check("zone: Trade (Services) - French 34 isn't a zone", zc("Trade (Services) - French 34", "4. Trade (Services) - French 34") is None)
+check("zone: Trade (Local) - Orgrimmar is", zc("Trade (Local) - Orgrimmar", "5. Trade (Local) - Orgrimmar") == "Orgrimmar")
+check("zone: General - The Barrens is", zc("General - The Barrens", "1. General - The Barrens") == "The Barrens")
+check("zone: LocalDefense - The Barrens is", zc("LocalDefense - The Barrens", "3. LocalDefense - The Barrens") == "The Barrens")
+check("zone: Trade - City is where you stand", zc("Trade - City", "2. Trade - City") == "Orgrimmar")
+TZ.fire("CHAT_MSG_CHANNEL", "WTB port to tb", "Fr Guy", "", "2. Trade - French 34", "", "", 2, 2, "Trade - French 34")
+LZ = GZ.PortalProDB.asks
+oz = dict((LZ[i].n, LZ[i].o) for i in range(1, len(LZ) + 1))
+check("zone: an ask in Trade - French 34 has no zone yet", "Fr Guy" in oz and oz["Fr Guy"] is None, oz)
+check("zone: the saved French 34 origin is cleared", oz.get("Old Fr", "gone") is None, oz)
+check("zone: a real saved origin stays", oz.get("Old Org") == "Orgrimmar", oz)
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)
