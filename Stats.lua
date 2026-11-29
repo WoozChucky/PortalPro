@@ -5,7 +5,8 @@ local isSecret = ns.isSecret
 local unitFor = ns.unitFor
 
 -- ---------------------------------------------------------------------------------------
--- the ask log: DB.asks, one entry per order { t = time(), n = name, d = city key, o = the asker's zone }.
+-- the ask log: DB.asks, one entry per order { t = time(), n = name, d = city key, o = the asker's zone,
+-- f = true once they went through a portal (the order is over: no /who, a new ask is a new order) }.
 -- The city and the zone are filled in as they become known.
 
 local ASKS_MAX = 5000
@@ -60,7 +61,7 @@ local function entryOf(b, anyRecent)
     local e = A[i]
     if e.n == b.name then
       if b.askT and e.t == b.askT then return e end
-      if anyRecent and time() - (e.t or 0) < FRESH then return e end
+      if anyRecent and not e.f and time() - (e.t or 0) < FRESH then return e end
     end
     if time() - (A[i].t or 0) > 86400 then break end
   end
@@ -92,6 +93,7 @@ local function askUpdate(b)
   local e = entryOf(b)
   if not e then return end
   if b.city then e.d = b.city end
+  if b.state == "done" then e.f = true end
   -- where they are now is where they asked from - until they went through the portal
   if not e.o and b.state ~= "done" and time() - e.t < FRESH then e.o = unitZone(b.unit or unitFor(b.name)) end
   if PP.statsRefresh then PP.statsRefresh() end
@@ -114,7 +116,7 @@ local function pending()
   for i = #A, 1, -1 do
     local e = A[i]
     if t - (e.t or 0) >= FRESH then break end
-    if not e.o and not (PP.whoTries and (PP.whoTries[e] or 0) >= 2) then n = n + 1 end
+    if not e.o and not e.f and not (PP.whoTries and (PP.whoTries[e] or 0) >= 2) then n = n + 1 end
   end
   return n
 end
@@ -164,7 +166,9 @@ end
 local function release()
   if not whoOut then return end
   whoOut = nil
-  setToUi(false)
+  -- the Who window open: its results go to it (it asked for that when it opened)
+  local ff = _G.FriendsFrame
+  setToUi(ff and ff.IsShown and ff:IsShown() and true or false)
   whoWindow(true)
 end
 
@@ -183,7 +187,7 @@ local function nextAsk()
   for i = #A, 1, -1 do
     local e = A[i]
     if t - (e.t or 0) >= FRESH then break end
-    if not e.o and (PP.whoTries[e] or 0) < WHO_TRIES then best = e end
+    if not e.o and not e.f and (PP.whoTries[e] or 0) < WHO_TRIES then best = e end
   end
   return best
 end
@@ -236,7 +240,9 @@ function ns.onWhoList()
     name, zone = str(name), str(zone)
     local lname = name and string.lower(ns.shortName(name) or name)
     if lname and zone and (lname == want or lname == first) then
-      e.o = zone
+      -- found in the city they asked a portal to: already there (another mage ported them), not where they asked from
+      local c = e.d and ns.CITY[e.d]
+      if not (c and string.find(string.lower(zone), string.lower(c.name), 1, true)) then e.o = zone end
       break
     end
   end

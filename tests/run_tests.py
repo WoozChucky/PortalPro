@@ -887,5 +887,38 @@ tv = [sf.tiles[i].value.text for i in (1, 2, 3)]
 check("stats tab: two days later - none today, 4 this week", tv == ["0", "4", "4"], tv)
 check("stats tab: the Today tile picked shows nothing", "nothing" in line(sf.dest[1]).lower() or line(sf.dest[1]).strip(" |") == "", line(sf.dest[1]))
 
+
+# --- review fixes: a finished order is closed; a /who never takes their destination for where they asked from
+lr = runtime()
+GR, TR = lr.globals(), lr.globals().T
+TR.fire("ADDON_LOADED", "PortalPro"); TR.fire("PLAYER_LOGIN")
+def asksR(name):
+    L = GR.PortalProDB.asks
+    return [(L[i].d, L[i].o) for i in range(1, len(L) + 1) if L[i].n == name]
+def sentR(): return [TR.whoSent[i] for i in range(1, len(TR.whoSent) + 1)]
+TR.fire("CHAT_MSG_CHANNEL", "LF mage port", "Bak Guy", "", "4. World", "", "", 4, 4, "World")
+TR.maps = lr.table_from({"party1": 0}); TR.party[1] = "Bak Guy"; TR.fire("GROUP_ROSTER_UPDATE")
+TR.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 11417)
+TR.party[1] = None; TR.fire("GROUP_ROSTER_UPDATE")
+check("fix: served without a zone - done, org", asksR("Bak Guy") == [("org", None)], asksR("Bak Guy"))
+TR.time = TR.time + 10
+TR.ns.whoOnClick()
+check("fix: no /who for someone already through the portal", sentR() == [], sentR())
+TR.fire("CHAT_MSG_WHISPER", "inv uc", "Dst Guy")
+TR.time = TR.time + 10
+TR.ns.whoOnClick()
+TR.setWho("Dst Guy", "Undercity"); TR.fire("WHO_LIST_UPDATE")
+check("fix: a /who that finds them in the city they asked for isn't where they asked from", asksR("Dst Guy") == [("uc", None)], asksR("Dst Guy"))
+TR.time = TR.time + 10
+TR.ns.whoOnClick()
+GR.FriendsFrame.shown = True
+TR.runTimers()
+check("fix: the Who window open when ours ends - its results stay in the window", TR.whoToUi is True)
+GR.FriendsFrame.shown = False
+TR.ns.buyers["bak guy"] = None
+TR.time = TR.time + 200
+TR.fire("CHAT_MSG_WHISPER", "inv tb", "Bak Guy")
+check("fix: back for another portal within minutes - a second ask", asksR("Bak Guy") == [("org", None), ("tb", None)], asksR("Bak Guy"))
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)
