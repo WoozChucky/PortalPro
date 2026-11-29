@@ -192,3 +192,23 @@ T.zone = "Orgrimmar"
 function GetRealZoneText() return T.zone end
 T.mapNames = { [1454] = "Orgrimmar", [1440] = "Ashenvale", [1458] = "Undercity" }
 C_Map.GetMapInfo = function(id) local n = T.mapNames[id]; if n then return { mapID = id, name = n } end end
+
+-- /who: what was sent, the results, and the Who window's frame
+T.whoSent, T.who = {}, {}
+C_FriendList = {
+  SendWho = function(filter) T.whoSent[#T.whoSent + 1] = filter end,
+  SetWhoToUi = function(v) T.whoToUi = v end,
+  GetNumWhoResults = function() return #T.who, #T.who end,
+  GetWhoInfo = function(i) return T.who[i] end,
+}
+FriendsFrame = T.stub(); FriendsFrame.shown = false; FriendsFrame.events.WHO_LIST_UPDATE = true
+function Frame:UnregisterEvent(e) self.events[e] = nil end
+function hooksecurefunc(t, k, f)
+  if type(t) == "string" then t, k, f = _G, t, k end
+  local orig = t[k]
+  t[k] = function(...) local r = { orig(...) }; f(...); return unpack(r) end
+end
+function T.setWho(...)
+  T.who = {}
+  for i = 1, select("#", ...), 2 do T.who[#T.who + 1] = { fullName = select(i, ...), area = select(i + 1, ...) } end
+end

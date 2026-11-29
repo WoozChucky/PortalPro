@@ -216,7 +216,7 @@ listen("PLAYER_LOGOUT")
 
 local function registerAll()
   for _, ev in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "GROUP_ROSTER_UPDATE",
-    "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
+    "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "WHO_LIST_UPDATE",
     "TRADE_SHOW", "TRADE_CLOSED", "TRADE_MONEY_CHANGED", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE", "CHAT_MSG_SYSTEM",
     "PLAYER_REGEN_ENABLED", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "BAG_UPDATE_DELAYED", "MERCHANT_SHOW", "MERCHANT_UPDATE",
     "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
@@ -264,6 +264,8 @@ f:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, 
     request(a2, a1, "whisper", "whisper", a12)
   elseif ev == "CHAT_MSG_PARTY" or ev == "CHAT_MSG_PARTY_LEADER" then
     PP.partyEcho(a1, a2)
+  elseif ev == "WHO_LIST_UPDATE" then
+    ns.onWhoList()
   elseif ev == "GROUP_ROSTER_UPDATE" then
     onRoster()
   elseif ev == "TRADE_SHOW" then

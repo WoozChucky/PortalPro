@@ -140,6 +140,110 @@ local function askStats(since)
   return s
 end
 
+-- ---------------------------------------------------------------------------------------
+-- /who for the rest (whispers, world channels). The game sends /who only on a click or key press, so one goes
+-- out per click on PortalPro's windows, 5 s apart, results kept from the Who window and the chat. Your own
+-- /who is never touched: nothing goes out within 10 s of one, and one of yours drops ours.
+
+local WHO_GAP, WHO_TRIES, USER_WHO = 5, 2, 10
+PP.whoTries = setmetatable({}, { __mode = "k" })   -- [entry] = /who sent for it
+local whoOut         -- { e = entry, at = now() }: ours, waiting for its result
+local userWhoAt      -- now() of your own last /who
+local sendingOurs
+
+local FL = C_FriendList
+local function setToUi(v)
+  local f = (FL and FL.SetWhoToUi) or SetWhoToUi
+  if f then pcall(f, v) end
+end
+local function whoWindow(on)
+  local ff = _G.FriendsFrame
+  if not ff then return end
+  if on then pcall(ff.RegisterEvent, ff, "WHO_LIST_UPDATE") else pcall(ff.UnregisterEvent, ff, "WHO_LIST_UPDATE") end
+end
+local function release()
+  if not whoOut then return end
+  whoOut = nil
+  setToUi(false)
+  whoWindow(true)
+end
+
+-- a /who sent by anyone else (you, another addon): theirs
+local function onAnyWho()
+  if sendingOurs then return end
+  userWhoAt = ns.now()
+  release()
+end
+if FL and FL.SendWho and hooksecurefunc then hooksecurefunc(FL, "SendWho", onAnyWho) end
+if _G.SendWho and hooksecurefunc then hooksecurefunc("SendWho", onAnyWho) end
+
+-- the oldest ask still worth a /who
+local function nextAsk()
+  local A, t, best = asks(), time(), nil
+  for i = #A, 1, -1 do
+    local e = A[i]
+    if t - (e.t or 0) >= FRESH then break end
+    if not e.o and (PP.whoTries[e] or 0) < WHO_TRIES then best = e end
+  end
+  return best
+end
+
+function ns.whoOnClick()
+  if not ns.DB then return end
+  local t = ns.now()
+  if whoOut then
+    if t - whoOut.at < WHO_GAP then return end
+    release()
+  end
+  if PP.lastWho and t - PP.lastWho < WHO_GAP then return end
+  if userWhoAt and t - userWhoAt < USER_WHO then return end
+  local ff = _G.FriendsFrame
+  if ff and ff.IsShown and ff:IsShown() then return end
+  local send = (FL and FL.SendWho) or _G.SendWho
+  local e = send and nextAsk()
+  if not e then return end
+  PP.whoTries[e] = (PP.whoTries[e] or 0) + 1
+  setToUi(true)
+  whoWindow(false)
+  local mine = { e = e, at = t }
+  whoOut, PP.lastWho = mine, t
+  sendingOurs = true
+  local ok = pcall(send, 'n-"' .. e.n .. '"')
+  sendingOurs = nil
+  if not ok then release(); return end
+  C_Timer.After(WHO_GAP, function() if whoOut == mine then release() end end)
+end
+
+-- WHO_LIST_UPDATE: ours? their zone, if the name is in it
+local function whoRow(i)
+  if FL and FL.GetWhoInfo then
+    local ok, info = pcall(FL.GetWhoInfo, i)
+    if ok and type(info) == "table" then return info.fullName, info.area end
+  end
+  if GetWhoInfo then
+    local ok, name, _, _, _, _, zone = pcall(GetWhoInfo, i)
+    if ok then return name, zone end
+  end
+end
+function ns.onWhoList()
+  if not whoOut then return end
+  local e = whoOut.e
+  local n = (FL and FL.GetNumWhoResults and FL.GetNumWhoResults()) or (GetNumWhoResults and GetNumWhoResults()) or 0
+  local want = string.lower(e.n)
+  local first = string.match(want, "^(%S+)")
+  for i = 1, tonumber(n) or 0 do
+    local name, zone = whoRow(i)
+    name, zone = str(name), str(zone)
+    local lname = name and string.lower(ns.shortName(name) or name)
+    if lname and zone and (lname == want or lname == first) then
+      e.o = zone
+      break
+    end
+  end
+  release()
+  if PP.statsRefresh then PP.statsRefresh() end
+end
+
 ns.zoneFromChannel = zoneFromChannel
 ns.myZone = myZone
 ns.unitZone = unitZone

@@ -786,5 +786,68 @@ TK.fire("CHAT_MSG_WHISPER", "inv org", "New Guy")
 AK = GK.PortalProDB.asks
 check("stats: the log keeps the newest 5000", len(AK) == 5000 and AK[1].n == "x2" and AK[5000].n == "New Guy", (len(AK), AK[1].n))
 
+
+# --- /who on your clicks: the zone of whoever asked by whisper or in a world channel
+lw = runtime()
+GW, TW = lw.globals(), lw.globals().T
+TW.fire("ADDON_LOADED", "PortalPro"); TW.fire("PLAYER_LOGIN")
+FF = GW.FriendsFrame
+def sent(): return [TW.whoSent[i] for i in range(1, len(TW.whoSent) + 1)]
+def zone_of(name):
+    L = GW.PortalProDB.asks
+    for i in range(len(L), 0, -1):
+        if L[i].n == name: return L[i].o
+TW.fire("CHAT_MSG_WHISPER", "inv org", "Who Guy")
+TW.ns.whoOnClick()
+check("who: a click sends one /who for the ask without a zone", sent() == ['n-"Who Guy"'], sent())
+check("who: quiet - results to the addon, not the Who window", TW.whoToUi is True and FF.events.WHO_LIST_UPDATE is None)
+TW.ns.whoOnClick()
+check("who: one at a time", len(sent()) == 1, sent())
+TW.setWho("Who Guy", "Ashenvale"); TW.fire("WHO_LIST_UPDATE")
+check("who: the result is their zone", zone_of("Who Guy") == "Ashenvale", zone_of("Who Guy"))
+check("who: the Who window gets its event back", FF.events.WHO_LIST_UPDATE is True and TW.whoToUi is False)
+TW.time = TW.time + 6
+TW.ns.whoOnClick()
+check("who: nothing left to look up, nothing sent", len(sent()) == 1, sent())
+
+# the user's own /who is theirs
+TW.fire("CHAT_MSG_WHISPER", "inv uc", "Two Guy")
+GW.C_FriendList.SendWho("n-bob")
+n0 = len(sent())
+TW.ns.whoOnClick()
+check("who: not while your own /who is out", len(sent()) == n0, sent())
+TW.setWho("Two Guy", "Durotar"); TW.fire("WHO_LIST_UPDATE")
+check("who: your own /who's results aren't taken", zone_of("Two Guy") is None)
+TW.time = TW.time + 11
+TW.ns.whoOnClick()
+check("who: after 10 s it looks up", sent()[-1] == 'n-"Two Guy"', sent())
+GW.C_FriendList.SendWho("n-alice")
+check("who: your /who while ours is out - ours is dropped, the Who window restored",
+      FF.events.WHO_LIST_UPDATE is True and TW.whoToUi is False)
+TW.fire("WHO_LIST_UPDATE")
+check("who: ...and your results stay yours", zone_of("Two Guy") is None)
+
+# no answer: the timer restores the Who window; two tries at most
+TW.time = TW.time + 11
+TW.ns.whoOnClick()
+check("who: tried again", sent()[-1] == 'n-"Two Guy"' and FF.events.WHO_LIST_UPDATE is None, sent())
+TW.runTimers()
+check("who: no answer - the Who window gets its event back", FF.events.WHO_LIST_UPDATE is True and TW.whoToUi is False)
+n1 = len(sent())
+TW.time = TW.time + 6
+TW.ns.whoOnClick()
+check("who: two tries at most", len(sent()) == n1, sent())
+
+# the Who window open: hands off; an ask over 10 minutes old: too late
+TW.fire("CHAT_MSG_WHISPER", "inv tb", "Late Guy")
+FF.shown = True
+TW.ns.whoOnClick()
+check("who: not while the Who window is open", len(sent()) == n1, sent())
+FF.shown = False
+TW.time = TW.time + 601
+TW.ns.whoOnClick()
+check("who: an ask over 10 minutes old isn't looked up", len(sent()) == n1, sent())
+check("who: pending count", TW.ns.askStats(None).pending == 0, TW.ns.askStats(None).pending)
+
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)
