@@ -220,6 +220,8 @@ function Frame:GetChildren()
   return unpack(out)
 end
 function Frame:HookScript(k, fn)
+  -- the client turns the mouse on for a frame given a mouse script (it then catches clicks and drags)
+  if string.find(k, "^OnMouse") or k == "OnEnter" or k == "OnLeave" then rawset(self, "mouse", true) end
   local h = rawget(self, "hooks") or {}
   rawset(self, "hooks", h)
   h[k] = h[k] or {}
@@ -235,4 +237,11 @@ function T.mouseDown(f)
   if s then s(f, "LeftButton") end
   local h = rawget(f, "hooks")
   for _, fn in ipairs(h and h.OnMouseDown or {}) do fn(f, "LeftButton") end
+end
+
+function Frame:EnableMouse(v) rawset(self, "mouse", v and true or false) end
+function Frame:IsMouseEnabled()
+  local m = rawget(self, "mouse")
+  if m == nil then local k = rawget(self, "kind"); return k == "Button" or k == "CheckButton" end
+  return m
 end

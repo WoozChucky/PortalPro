@@ -880,7 +880,7 @@ TT.mouseDown(pnlT.tabs.buttons[1])
 check("stats tab: a click on the window sends the /who", TT.whoSent[1] == 'n-"Wsp One"', TT.whoSent[1])
 check("stats tab: the secure cast buttons aren't hooked", lt.eval("rawget")(GT.PortalProCastButton, "hooks") is None
       and lt.eval("rawget")(GT.PortalProDockCast, "hooks") is None)
-check("stats tab: the dock is", lt.eval("rawget")(GT.PortalProDock, "hooks") is not None)
+check("stats tab: the dock's mouse stays off", lt.eval("rawget")(GT.PortalProDock, "mouse") is not True)
 TT.time = TT.time + 2 * 86400
 TT.mouseDown(sf.tiles[1])
 tv = [sf.tiles[i].value.text for i in (1, 2, 3)]
@@ -919,6 +919,19 @@ TR.ns.buyers["bak guy"] = None
 TR.time = TR.time + 200
 TR.fire("CHAT_MSG_WHISPER", "inv tb", "Bak Guy")
 check("fix: back for another portal within minutes - a second ask", asksR("Bak Guy") == [("org", None), ("tb", None)], asksR("Bak Guy"))
+
+
+# --- the window still drags: only frames that already take clicks get the /who hook, none is turned on
+ld = runtime()
+GD, TD = ld.globals(), ld.globals().T
+TD.fire("ADDON_LOADED", "PortalPro"); TD.fire("PLAYER_LOGIN")
+pD = GD.PortalProPanel
+rg = ld.eval("rawget")
+check("drag: the window's content doesn't catch the mouse", rg(pD.content, "mouse") is not True)
+pages = pD.tabs.pages
+caught = [i for i in range(1, len(pages) + 1) if rg(pages[i], "mouse") is True]
+check("drag: no tab page catches the mouse", caught == [], caught)
+check("drag: the window itself still gets the hook", rg(pD, "hooks") is not None)
 
 print("\n%d failure(s)" % fails)
 sys.exit(1 if fails else 0)

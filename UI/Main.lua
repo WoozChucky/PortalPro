@@ -340,7 +340,11 @@ local function hookClicks(f)
   if f.IsProtected then prot, explicit = f:IsProtected() end
   if explicit or (prot and explicit == nil) then return end
   clickHooked[f] = true
-  if f.HookScript then pcall(f.HookScript, f, "OnMouseDown", function() ns.whoOnClick() end) end
+  -- only frames that already take the mouse: a mouse script turns the mouse on, and a content frame or page
+  -- that catches clicks would also catch the drag meant for the window
+  if f.HookScript and f.IsMouseEnabled and f:IsMouseEnabled() then
+    pcall(f.HookScript, f, "OnMouseDown", function() ns.whoOnClick() end)
+  end
   if f.GetChildren then
     for _, c in ipairs({ f:GetChildren() }) do if type(c) == "table" then hookClicks(c) end end
   end
