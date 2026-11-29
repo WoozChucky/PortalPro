@@ -44,6 +44,13 @@ end
 local BUY_CUES = { "wtb", "lf", "lfm", "need", "needed", "anyone", "any", "anybody", "someone", "looking", "buy", "buying",
   "pls", "plz", "please", "who", "can", "could" }
 local SELL_CUES = { "wts", "selling", "sell", "tips", "tip", "whisper me", "w me", "/w", "pst", "msg me", "inv for", "cheap" }
+-- whole words that only another mage's ad has ("UC PORTAL AVAILABLE 50s", "portals up", "free ports to org")
+local SELL_WORDS = { "available", "avail", "open", "free", "offering", "up", "all cities", "any city", "every city" }
+-- a price with no buy word: "Portal to UC 1g", "30s each"
+local function hasPrice(lower)
+  return string.find(lower, "%f[%w]%d+[%.,]?%d*%s*[gs]%f[%W]") ~= nil
+    or has(lower, "gold") or has(lower, "silver")
+end
 
 -- A line in public chat: a buyer? Returns true, city (or nil) when it is.
 local function channelIntent(lower)
@@ -58,6 +65,8 @@ local function channelIntent(lower)
   for _, w in ipairs(SELL_CUES) do
     if string.find(lower, w, 1, true) then return false end
   end
+  for _, w in ipairs(SELL_WORDS) do if has(lower, w) then return false end end
+  if hasPrice(lower) then return false end
   return true, city   -- "port to darn", "darn port" - nobody sells like that
 end
 

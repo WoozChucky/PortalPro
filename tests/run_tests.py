@@ -70,6 +70,17 @@ cases = [
     ("can someone port me to Darnassus", True, "darn"),
     ("port to org", True, "org"),
     ("anyone with port to thunder bluff?", True, "tb"),
+    # another mage's ad with no "WTS" in it
+    ("UC PORTAL AVAILABLE 50s :)", False, None),
+    ("portals up! org uc tb 30s", False, None),
+    ("Portal to UC 1g", False, None),
+    ("free portals to org", False, None),
+    ("ports open to all cities", False, None),
+    ("offering portals to UC", False, None),
+    # a buyer who names a price stays a buyer
+    ("WTB port to uc 50s", True, "uc"),
+    ("LF port to org paying 1g", True, "org"),
+    ("port to uc? 50s", True, "uc"),
 ]
 for line, want, city in cases:
     r = ci(clean(line)); ok, c = (r[0], r[1]) if isinstance(r, tuple) else (r, None)
