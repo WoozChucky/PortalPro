@@ -81,6 +81,16 @@ cases = [
     ("WTB port to uc 50s", True, "uc"),
     ("LF port to org paying 1g", True, "org"),
     ("port to uc? 50s", True, "uc"),
+    # where they are isn't where they want to go
+    ("WTB port from TB - UC", True, "uc"),
+    ("WTB port from tb to uc", True, "uc"),
+    ("LF port uc from tb", True, "uc"),
+    ("wtb port tb > uc", True, "uc"),
+    ("wtb port tb -> org", True, "org"),
+    ("in tb, need port to uc", True, "uc"),
+    ("in tb need uc port", True, "uc"),
+    ("anyone port from org?", True, None),
+    ("LF port to org from uc", True, "org"),
 ]
 for line, want, city in cases:
     r = ci(clean(line)); ok, c = (r[0], r[1]) if isinstance(r, tuple) else (r, None)

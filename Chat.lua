@@ -19,20 +19,56 @@ local function wordPattern(w)
   return "%f[%w]" .. string.gsub(w, " ", "%%s*") .. "%f[%W]"
 end
 
--- the first city named in a (cleaned) line: the city table, or nil
+-- the word right before position `at` is one of `words`
+local function after(lower, at, words)
+  local pre = string.sub(lower, 1, at - 1)
+  for _, w in ipairs(words) do
+    if string.find(pre, "%f[%w]" .. w .. "%s*$") then return true end
+  end
+  return false
+end
+local DEST_WORDS = { "to", "into", "for" }
+local FROM_WORDS = { "from", "leaving" }   -- where they are, never where they go
+local HERE_WORDS = { "in", "at" }          -- where they are, when another city is named
+
+-- the city they want in a (cleaned) line: the city table, or nil.
+-- "port from TB - UC" -> UC, "tb > uc" -> UC, "in tb need port to uc" -> UC, "port from org?" -> nil.
 local function findCity(lower)
-  local best, bestAt
+  local hits = {}
+  local function add(c, s, e)
+    local m = string.sub(lower, s, e)
+    hits[#hits + 1] = { c = c, s = s, e = e,
+      dest = after(lower, s, DEST_WORDS) or string.find(m, "^to ") ~= nil or string.find(m, "^for ") ~= nil,
+      from = after(lower, s, FROM_WORDS), here = after(lower, s, HERE_WORDS) }
+  end
   for _, c in ipairs(CITIES) do
     for _, w in ipairs(c.words) do
-      local at = string.find(lower, wordPattern(w))
-      if at and (not bestAt or at < bestAt) then best, bestAt = c, at end
+      local p, init = wordPattern(w), 1
+      while true do
+        local s, e = string.find(lower, p, init)
+        if not s then break end
+        add(c, s, e); init = e + 1
+      end
     end
     for _, p in ipairs(c.patterns or {}) do
-      local at = string.find(lower, p)
-      if at and (not bestAt or at < bestAt) then best, bestAt = c, at end
+      local s, e = string.find(lower, p)
+      if s then add(c, s, e) end
     end
   end
-  return best
+  table.sort(hits, function(a, b) return a.s < b.s end)
+  for _, h in ipairs(hits) do if h.dest then return h.c end end
+  local rest = {}
+  for _, h in ipairs(hits) do if not h.from then rest[#rest + 1] = h end end
+  if #rest > 1 then
+    local there = {}
+    for _, h in ipairs(rest) do if not h.here then there[#there + 1] = h end end
+    if #there > 0 then rest = there end
+  end
+  if #rest == 0 then return nil end
+  -- "tb - uc", "tb > uc", "tb -> uc": from the first to the second
+  local a, b = rest[1], rest[2]
+  if b and b.c ~= a.c and string.find(string.sub(lower, a.e + 1, b.s - 1), "^%s*[-=>]+%s*$") then return b.c end
+  return a.c
 end
 
 local function has(lower, w) return string.find(lower, wordPattern(w)) ~= nil end
